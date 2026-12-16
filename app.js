@@ -50,6 +50,48 @@ function createUnitBox(text) {
   return inp;
 }
 
+function createRatingBox() {
+  const storageKey = "siteRatingData";
+  const saved = JSON.parse(localStorage.getItem(storageKey)) || { sum: 0, count: 0 };
+
+  const box = el("div", "rating-box");
+  box.appendChild(el("h3", "", "Rate this toolkit"));
+
+  const stars = el("div", "star-row");
+  const meta = el("p", "rating-meta", "");
+
+  function render(preview = 0) {
+    const avg = saved.count ? saved.sum / saved.count : 0;
+    const active = preview || Math.round(avg);
+    Array.from(stars.children).forEach((btn, idx) => {
+      btn.classList.toggle("filled", idx < active);
+    });
+    meta.textContent = saved.count
+      ? `${avg.toFixed(1)} / 5 stars (${saved.count} ${saved.count === 1 ? "rating" : "ratings"})`
+      : "No ratings yet — click a star to rate";
+  }
+
+  for (let score = 1; score <= 5; score++) {
+    const btn = el("button", "star-btn", "★");
+    btn.type = "button";
+    btn.setAttribute("aria-label", `Rate ${score} out of 5 stars`);
+    btn.onmouseenter = () => render(score);
+    btn.onmouseleave = () => render(0);
+    btn.onclick = () => {
+      saved.sum += score;
+      saved.count += 1;
+      localStorage.setItem(storageKey, JSON.stringify(saved));
+      render(0);
+    };
+    stars.appendChild(btn);
+  }
+
+  box.append(stars, meta);
+  render(0);
+  return box;
+}
+
+
 async function fetchLiveRates() {
   const statusEl = document.getElementById("rateStatus");
   const syncBtn = document.getElementById("syncBtn");
@@ -127,7 +169,7 @@ function buildApp() {
     features.appendChild(card);
   });
 
-  homeView.append(hero, features);
+  homeView.append(hero, features, createRatingBox());
   main.appendChild(homeView);
   // 2. Calculator View
   const calcView = el("section", "view");
