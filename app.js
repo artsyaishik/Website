@@ -91,6 +91,54 @@ function createRatingBox() {
   return box;
 }
 
+function createFeedbackBox() {
+  const embedUrl = "https://forms.gle/vub8ZuztVMaC8TZWA";
+
+  const box = el("div", "card");
+  box.style.marginTop = "1.25rem";
+  box.appendChild(el("h3", "card-title", "Send Private Feedback"));
+
+  const note = el(
+    "p",
+    "sub-label",
+    "Responses go straight to my private Google account and are never shown publicly."
+  );
+  note.style.marginBottom = "0.9rem";
+  box.appendChild(note);
+
+  if (embedUrl === "YOUR_GOOGLE_FORM_EMBED_URL") {
+    box.appendChild(
+      el("p", "sub-label", "Paste your Google Form embed src URL (ending in ?embedded=true) into embedUrl inside createFeedbackBox().")
+    );
+    return box;
+  }
+
+  const frameWrap = document.createElement("div");
+  Object.assign(frameWrap.style, {
+    width: "100%",
+    borderRadius: "10px",
+    overflow: "hidden",
+    border: "1px solid var(--border)",
+    background: "#ffffff",
+  });
+
+  const iframe = document.createElement("iframe");
+  iframe.src = embedUrl;
+  iframe.title = "StudioKit Feedback";
+  iframe.loading = "lazy";
+  Object.assign(iframe.style, {
+    display: "block",
+    width: "100%",
+    height: "520px",
+    border: "0",
+  });
+
+  frameWrap.appendChild(iframe);
+  box.appendChild(frameWrap);
+  return box;
+}
+
+
 async function fetchLiveRates() {
   const statusEl = document.getElementById("rateStatus");
   const syncBtn = document.getElementById("syncBtn");
@@ -392,7 +440,7 @@ function buildApp() {
     features.appendChild(card);
   });
 
-  homeView.append(hero, features, createRatingBox());
+  homeView.append(hero, features, createRatingBox(), createFeedbackBox());
   main.appendChild(homeView);
 
   const calcView = el("section", "view");
