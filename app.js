@@ -357,7 +357,7 @@ function buildApp() {
   const hero = el("div", "home-hero");
   hero.append(
     el("span", "pill-tag", "Fair Pay Everyday"),
-    el("h1", "", "Price Your Artwork with Clarity"),
+    el("h1", "", "Everyday Tools for Independent Creators"),
     el("p", "", "Calculate transparent client quotes in seconds. Factor in your materials, hourly time, and profit margin in INR or any major currency.")
   );
 
@@ -372,19 +372,19 @@ function buildApp() {
   const features = el("div", "feature-grid");
   [
     {
-      tag: "1 • Amount Invested",
-      title: "Materials & Supplies",
-      desc: "Cover upfront costs like paints, canvases, software subscriptions, or printing in any currency."
+      tag: "1 • Quote Calculator",
+      title: "Quote Calculator",
+      desc: "Calculate transparent client quotes in seconds. Factor in your materials, hourly time, and profit margin in INR or any major currency."
     },
     {
-      tag: "2 • Time Invested",
-      title: "Custom Hourly Rate",
-      desc: "Multiply your total working hours by your base hourly rate for accurate time compensation."
+      tag: "2 • Color Mixer",
+      title: "Generate Custom Colour Recipes",
+      desc: "Generate 5-part pigment ratios for your studio work. Pin any chip and roll again to explore new palettes."
     },
     {
-      tag: "3 • Profit Margin",
-      title: "Skill & Growth %",
-      desc: "Add a custom percentage margin on top of your materials and time to grow your studio."
+      tag: "3 • More Coming Soon...",
+      title: "More Tools on the Way...",
+      desc: "We're actively developing more tools for independent creators. Stay tuned for updates and new features!"
     }
   ].forEach((f) => {
     const card = el("div", "feature-card");
