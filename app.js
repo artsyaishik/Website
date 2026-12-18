@@ -91,7 +91,6 @@ function createRatingBox() {
   return box;
 }
 
-
 async function fetchLiveRates() {
   const statusEl = document.getElementById("rateStatus");
   const syncBtn = document.getElementById("syncBtn");
@@ -117,22 +116,241 @@ async function fetchLiveRates() {
     if (syncBtn) syncBtn.textContent = "Sync Rates";
   }
 }
+//Part 2
+const pigmentRoles = [
+  { key: "ground", label: "40% Ground" },
+  { key: "figure", label: "25% Figure" },
+  { key: "support", label: "15% Support" },
+  { key: "tint", label: "12% Tint" },
+  { key: "spark", label: "8% Spark" },
+];
 
+const pigmentState = {
+  mood: "any",
+  format: "hex",
+  slots: [
+    { h: 172, s: 34, l: 92, locked: false },
+    { h: 179, s: 48, l: 26, locked: false },
+    { h: 168, s: 36, l: 74, locked: false },
+    { h: 24, s: 38, l: 84, locked: false },
+    { h: 36, s: 88, l: 55, locked: false },
+  ],
+};
+
+function hslToRgb(h, s, l) {
+  const sn = s / 100;
+  const ln = l / 100;
+  const k = (n) => (n + h / 30) % 12;
+  const a = sn * Math.min(ln, 1 - ln);
+  const f = (n) => ln - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [Math.round(255 * f(0)), Math.round(255 * f(8)), Math.round(255 * f(4))];
+}
+
+function formatPigment(slot, fmt) {
+  const [r, g, b] = hslToRgb(slot.h, slot.s, slot.l);
+  if (fmt === "rgb") return `rgb(${r}, ${g}, ${b})`;
+  if (fmt === "hsl") return `hsl(${slot.h}, ${slot.s}%, ${slot.l}%)`;
+  const hex = [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+  return `#${hex.toUpperCase()}`;
+}
+
+function contrastRatio(slotA, slotB) {
+  const lum = (slot) => {
+    const [r, g, b] = hslToRgb(slot.h, slot.s, slot.l).map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [lum(slotA), lum(slotB)].sort((a, b) => b - a);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function rollPigment(roleIdx, mood) {
+  const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+  const h = rand(0, 359);
+  if (mood === "pastel") {
+    if (roleIdx === 0) return { h, s: rand(28, 48), l: rand(88, 95) };
+    if (roleIdx === 1) return { h, s: rand(38, 62), l: rand(26, 38) };
+    if (roleIdx === 2) return { h, s: rand(30, 50), l: rand(68, 80) };
+    if (roleIdx === 3) return { h, s: rand(26, 46), l: rand(80, 90) };
+    return { h, s: rand(44, 68), l: rand(60, 74) };
+  }
+  if (mood === "earth") {
+    const earthHues = "18,28,38,86,152,204".split(",").map(Number);
+    const eh = earthHues.at(rand(0, earthHues.length - 1));
+    if (roleIdx === 0) return { h: eh, s: rand(20, 34), l: rand(86, 93) };
+    if (roleIdx === 1) return { h: eh, s: rand(28, 52), l: rand(18, 30) };
+    if (roleIdx === 2) return { h: eh, s: rand(24, 42), l: rand(56, 70) };
+    if (roleIdx === 3) return { h: eh, s: rand(22, 38), l: rand(74, 84) };
+    return { h: eh, s: rand(36, 58), l: rand(42, 56) };
+  }
+  if (mood === "ink") {
+    if (roleIdx === 0) return { h, s: rand(10, 22), l: rand(90, 96) };
+    if (roleIdx === 1) return { h, s: rand(45, 82), l: rand(12, 22) };
+    if (roleIdx === 2) return { h, s: rand(28, 52), l: rand(44, 60) };
+    if (roleIdx === 3) return { h, s: rand(18, 36), l: rand(76, 86) };
+    return { h, s: rand(55, 88), l: rand(46, 58) };
+  }
+  if (roleIdx === 0) return { h, s: rand(18, 42), l: rand(85, 94) };
+  if (roleIdx === 1) return { h, s: rand(40, 82), l: rand(16, 32) };
+  if (roleIdx === 2) return { h, s: rand(32, 64), l: rand(58, 74) };
+  if (roleIdx === 3) return { h, s: rand(24, 52), l: rand(76, 86) };
+  return { h, s: rand(50, 86), l: rand(46, 62) };
+}
+
+function rollRecipe() {
+  pigmentState.slots.forEach((slot, idx) => {
+    if (!slot.locked) {
+      const next = rollPigment(idx, pigmentState.mood);
+      slot.h = next.h;
+      slot.s = next.s;
+      slot.l = next.l;
+    }
+  });
+  renderRecipe();
+}
+
+function renderRecipe() {
+  const grid = document.getElementById("ratioGrid");
+  const specimen = document.getElementById("specimenCard");
+  if (!grid || !specimen) return;
+  grid.innerHTML = "";
+
+  pigmentState.slots.forEach((slot, idx) => {
+    const card = el("div", slot.locked ? "pigment-card locked" : "pigment-card");
+    const top = el("div", "pigment-top");
+    const lockBtn = el("button", "sync-btn", slot.locked ? "Pinned" : "Pin");
+    lockBtn.type = "button";
+    lockBtn.onclick = () => {
+      slot.locked = !slot.locked;
+      renderRecipe();
+    };
+    top.append(el("span", "", pigmentRoles.at(idx).label), lockBtn);
+
+    const disc = el("div", "pigment-disc");
+    disc.style.background = formatPigment(slot, "hex");
+    disc.title = "Click to pin or unpin";
+    disc.onclick = lockBtn.onclick;
+
+    const codeText = formatPigment(slot, pigmentState.format);
+    const copyBtn = el("button", "code-btn", codeText);
+    copyBtn.type = "button";
+    copyBtn.onclick = async () => {
+      if (navigator.clipboard) await navigator.clipboard.writeText(codeText);
+      copyBtn.textContent = `Copied ${codeText}`;
+      setTimeout(() => { copyBtn.textContent = codeText; }, 900);
+    };
+
+    card.append(top, disc, copyBtn);
+    grid.appendChild(card);
+  });
+
+  const groundSlot = pigmentState.slots.at(0);
+  const figureSlot = pigmentState.slots.at(1);
+  const tintSlot = pigmentState.slots.at(3);
+  const sparkSlot = pigmentState.slots.at(4);
+  const ratio = contrastRatio(groundSlot, figureSlot).toFixed(1);
+
+  specimen.style.background = formatPigment(groundSlot, "hex");
+  specimen.style.color = formatPigment(figureSlot, "hex");
+  specimen.style.borderColor = formatPigment(tintSlot, "hex");
+  specimen.innerHTML = "";
+  const copy = el("div");
+  copy.append(
+    el("h3", "", "Live Sketch Preview"),
+    el("p", "", `Ground / Figure contrast: ${ratio}:1 (${Number(ratio) >= 4.5 ? "AA pass" : "Low contrast"})`)
+  );
+  const badge = el("span", "specimen-badge", "8% Accent");
+  badge.style.background = formatPigment(sparkSlot, "hex");
+  badge.style.color = contrastRatio(sparkSlot, { h: 0, s: 0, l: 100 }) >= 3 ? "#FFFFFF" : "#132A2A";
+  specimen.append(copy, badge);
+}
+
+function buildPaletteView() {
+  const view = el("section", "view");
+  view.id = "palette";
+
+  const head = el("div", "mixer-head");
+  const titleWrap = el("div");
+  titleWrap.append(
+    el("h1", "", "Pigment Ratio Mixer"),
+    el("p", "sub-label", "Deals a 5-part 40 / 25 / 15 / 12 / 8 recipe instead of bare swatch strips. Pin any chip and roll again.")
+  );
+
+  const controls = el("div", "mixer-controls");
+  const moodSel = el("select", "mixer-select");
+  [
+    { val: "any", label: "Any mood" },
+    { val: "pastel", label: "Pastel" },
+    { val: "earth", label: "Earth" },
+    { val: "ink", label: "Ink" },
+  ].forEach((m) => {
+    const opt = el("option", "", m.label);
+    opt.value = m.val;
+    moodSel.appendChild(opt);
+  });
+  moodSel.onchange = () => {
+    pigmentState.mood = moodSel.value;
+    rollRecipe();
+  };
+
+  const fmtSel = el("select", "mixer-select");
+  ["hex", "rgb", "hsl"].forEach((fmt) => {
+    const opt = el("option", "", fmt.toUpperCase());
+    opt.value = fmt;
+    fmtSel.appendChild(opt);
+  });
+  fmtSel.onchange = () => {
+    pigmentState.format = fmtSel.value;
+    renderRecipe();
+  };
+
+  const rollBtn = el("button", "primary-btn", "Shuffle Colours");
+  rollBtn.type = "button";
+  rollBtn.onclick = rollRecipe;
+
+  controls.append(moodSel, fmtSel, rollBtn);
+  head.append(titleWrap, controls);
+
+  const grid = el("div", "ratio-grid");
+  grid.id = "ratioGrid";
+  const specimen = el("div", "specimen-card");
+  specimen.id = "specimenCard";
+
+  view.append(head, grid, specimen);
+  return view;
+}
+//Part 3
 function buildApp() {
   const root = document.getElementById("app");
   const shell = el("div", "app-shell");
 
-  // Clean Navbar: Only "StudioKit" as the Home button
   const nav = el("header", "navbar");
+  const navLeft = el("div", "nav-left");
+
   const brandBtn = el("button", "brand-btn", "StudioKit");
+  brandBtn.type = "button";
   brandBtn.onclick = () => switchView("home");
-  nav.appendChild(brandBtn);
+
+  const navLinks = el("nav", "nav-links");
+  [
+    { id: "calculator", label: "Calculator" },
+    { id: "palette", label: "Color Mixer" },
+  ].forEach((item) => {
+    const btn = el("button", "nav-btn", item.label);
+    btn.type = "button";
+    btn.id = "nav-" + item.id;
+    btn.onclick = () => switchView(item.id);
+    navLinks.appendChild(btn);
+  });
+
+  navLeft.append(brandBtn, navLinks);
+  nav.appendChild(navLeft);
   shell.appendChild(nav);
 
-  // Main Container
   const main = el("main", "main-container");
 
-  // 1. Homepage View
   const homeView = el("section", "view active");
   homeView.id = "home";
 
@@ -142,9 +360,14 @@ function buildApp() {
     el("h1", "", "Price Your Artwork with Clarity"),
     el("p", "", "Calculate transparent client quotes in seconds. Factor in your materials, hourly time, and profit margin in INR or any major currency.")
   );
+
+  const actions = el("div", "home-actions");
   const startBtn = el("button", "primary-btn", "Open Calculator");
   startBtn.onclick = () => switchView("calculator");
-  hero.appendChild(startBtn);
+  const paletteBtn = el("button", "secondary-btn", "Color Mixer");
+  paletteBtn.onclick = () => switchView("palette");
+  actions.append(startBtn, paletteBtn);
+  hero.appendChild(actions);
 
   const features = el("div", "feature-grid");
   [
@@ -171,18 +394,16 @@ function buildApp() {
 
   homeView.append(hero, features, createRatingBox());
   main.appendChild(homeView);
-  // 2. Calculator View
+
   const calcView = el("section", "view");
   calcView.id = "calculator";
 
   const grid = el("div", "calc-grid");
   const leftCol = el("div");
 
-  // Inputs Card
   const inputCard = el("div", "card");
   inputCard.appendChild(el("h2", "card-title", "Project Details"));
 
-  // 1. Amount Invested
   const fieldX = el("div", "field");
   const lblX = el("label");
   lblX.append(document.createTextNode("Amount Invested "), el("span", "sub-label", "(Materials, software)"));
@@ -190,7 +411,6 @@ function buildApp() {
   groupX.append(createNumberInput("investedAmount", 1500), createCurrencySelect("investedCurrency"));
   fieldX.append(lblX, groupX);
 
-  // 2. Time Invested (Hourly Rate)
   const fieldY = el("div", "field");
   const lblY = el("label");
   lblY.append(document.createTextNode("Time Invested "), el("span", "sub-label", "(Hours & hourly rate)"));
@@ -201,7 +421,6 @@ function buildApp() {
   groupRate.append(createNumberInput("hourlyRate", 500), createCurrencySelect("hourlyCurrency"));
   fieldY.append(lblY, groupHours, groupRate);
 
-  // 3. Profit Margin %
   const fieldZ = el("div", "field");
   const lblZ = el("label");
   lblZ.append(document.createTextNode("Profit Margin "), el("span", "sub-label", "(% of materials + time)"));
@@ -210,8 +429,6 @@ function buildApp() {
   fieldZ.append(lblZ, groupZ);
 
   inputCard.append(fieldX, fieldY, fieldZ);
-
-  // Exchange Rates Card + Disclaimer
   const ratesCard = el("div", "card");
   const rHead = el("div", "rates-header");
   rHead.appendChild(el("h2", "card-title", "Exchange Rates (to ₹1 INR)"));
@@ -244,7 +461,6 @@ function buildApp() {
   ratesCard.append(rHead, status, rGrid, rateNote);
   leftCol.append(inputCard, ratesCard);
 
-  // Right Column: Quote + Pie Chart Below
   const rightCol = el("div");
 
   const quoteCard = el("div", "card quote-card");
@@ -271,9 +487,26 @@ function buildApp() {
     breakdown.appendChild(row);
   });
 
-  quoteCard.append(qHead, totalDisplay, breakdown);
+      const copyQuoteBtn = el("button", "copy-quote-btn", "Copy Quote");
+  copyQuoteBtn.type = "button";
+  Object.assign(copyQuoteBtn.style, {
+    width: "100%",
+    marginTop: "0.9rem",
+    padding: "0.65rem 1rem",
+    border: "1px solid #9fd3cc",
+    borderRadius: "8px",
+    background: "#ffffff",
+    color: "#236463",
+    fontSize: "0.88rem",
+    fontWeight: "600",
+    cursor: "pointer",
+  });
+  copyQuoteBtn.onclick = () => copyQuoteSummary(copyQuoteBtn);
 
-  // Pie Chart Card Below
+  quoteCard.append(qHead, totalDisplay, breakdown, copyQuoteBtn);
+
+
+
   const chartCard = el("div", "card");
   chartCard.appendChild(el("h2", "card-title", "Cost Breakdown"));
   const chartBox = el("div", "chart-box");
@@ -286,14 +519,14 @@ function buildApp() {
   grid.append(leftCol, rightCol);
   calcView.appendChild(grid);
   main.appendChild(calcView);
+  main.appendChild(buildPaletteView());
 
   shell.appendChild(main);
 
-  // Global Footer Disclaimer
   const footer = el(
     "footer",
     "app-footer",
-    "Artsy Toolkit • Exchange rates are estimates and may not be accurate — please confirm with reliable financial sources."
+    "StudioKit • Exchange rates are estimates and may not be accurate — please confirm with reliable financial sources."
   );
   shell.appendChild(footer);
 
@@ -302,8 +535,15 @@ function buildApp() {
 
 function switchView(viewId) {
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
   const target = document.getElementById(viewId);
   if (target) target.classList.add("active");
+  const activeNav = document.getElementById("nav-" + viewId);
+  if (activeNav) activeNav.classList.add("active");
+
+  if (viewId === "palette") {
+    renderRecipe();
+  }
 
   if (viewId === "calculator") {
     if (chartInstance) {
@@ -313,6 +553,85 @@ function switchView(viewId) {
     calculate();
   }
 }
+
+function copyQuoteSummary(btn) {
+  const outCurr = document.getElementById("outputCurrency").value;
+  const hours = parseFloat(document.getElementById("hoursWorked").value) || 0;
+  const zPercent = parseFloat(document.getElementById("profitPercent").value) || 0;
+  const invested = document.getElementById("breakdownX").textContent.trim();
+  const timeCost = document.getElementById("breakdownY").textContent.trim();
+  const profit = document.getElementById("breakdownZ").textContent.trim();
+  const total = document.getElementById("finalTotal").textContent.trim();
+
+  const newline = String.fromCharCode(10);
+  const text = [
+    "StudioKit Quote (" + outCurr + ")",
+    "Amount Invested: " + invested,
+    "Time Invested (" + hours + " hrs): " + timeCost,
+    "Profit Margin (" + zPercent + "%): " + profit,
+    "Total Charge: " + total,
+  ].join(newline);
+
+  const temp = document.createElement("textarea");
+  temp.value = text;
+  temp.setAttribute("readonly", "");
+  Object.assign(temp.style, {
+    position: "fixed",
+    top: "0",
+    left: "0",
+    width: "1px",
+    height: "1px",
+    opacity: "0",
+  });
+  document.body.appendChild(temp);
+  temp.focus();
+  temp.select();
+  temp.setSelectionRange(0, text.length);
+
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch (e) {
+    copied = false;
+  }
+  temp.remove();
+
+  if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => {});
+    copied = true;
+  }
+
+  let preview = document.getElementById("quotePreviewBox");
+  if (!copied) {
+    if (!preview) {
+      preview = document.createElement("textarea");
+      preview.id = "quotePreviewBox";
+      preview.readOnly = true;
+      preview.rows = 5;
+      Object.assign(preview.style, {
+        width: "100%",
+        marginTop: "0.6rem",
+        padding: "0.6rem",
+        border: "1px solid #9fd3cc",
+        borderRadius: "8px",
+        fontSize: "0.82rem",
+      });
+      btn.parentNode.appendChild(preview);
+    }
+    preview.value = text;
+    preview.focus();
+    preview.select();
+    btn.textContent = "Press Ctrl+C to copy";
+    return;
+  }
+
+  if (preview) preview.remove();
+  btn.textContent = "Copied!";
+  setTimeout(() => {
+    btn.textContent = "Copy Quote";
+  }, 1500);
+}
+
 
 function getRatesInINR() {
   return {
@@ -368,16 +687,30 @@ function updateChart(x, y, z) {
     chartInstance.data.datasets.at(0).data = dataValues;
     chartInstance.update();
   } else {
+    const sliceColors = ["#60a5fa", "#2dd4bf", "#fbbf24"];
+    const sliceLabels = ["Amount Invested", "Time Invested", "Profit Margin"];
+    const datasetObj = {
+      data: dataValues,
+      backgroundColor: sliceColors,
+      borderWidth: 2,
+      borderColor: "#ffffff",
+    };
+
     chartInstance = new Chart(ctx, {
       type: "pie",
       data: {
-        labels: ["Amount Invested", "Time Invested", "Profit Margin"],
-        datasets: [{ data: dataValues, backgroundColor: ["#60a5fa", "#2dd4bf", "#fbbf24"], borderWidth: 2, borderColor: "#ffffff" }]
+        labels: sliceLabels,
+        datasets: [datasetObj],
       },
       options: {
         responsive: true,
-        plugins: { legend: { position: "bottom", labels: { boxWidth: 12, padding: 12, font: { size: 12 } } } }
-      }
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: { boxWidth: 12, padding: 12, font: { size: 12 } },
+          },
+        },
+      },
     });
   }
 }
