@@ -92,7 +92,8 @@ function createRatingBox() {
 }
 
 function createFeedbackBox() {
-  const embedUrl = "https://forms.gle/vub8ZuztVMaC8TZWA";
+  const formUrl = "https://docs.google.com/forms/d/e/1FAIpQLSflDJPt_l1AdIhJmeHte-l4U9c4qE79StxSzeQvuXdg92I4Rg/formResponse";
+  const entryName = "entry.735710158";
 
   const box = el("div", "card");
   box.style.marginTop = "1.25rem";
@@ -106,35 +107,86 @@ function createFeedbackBox() {
   note.style.marginBottom = "0.9rem";
   box.appendChild(note);
 
-  if (embedUrl === "YOUR_GOOGLE_FORM_EMBED_URL") {
-    box.appendChild(
-      el("p", "sub-label", "Paste your Google Form embed src URL (ending in ?embedded=true) into embedUrl inside createFeedbackBox().")
-    );
-    return box;
-  }
+  const form = document.createElement("form");
+  Object.assign(form.style, {
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.75rem",
+  });
 
-  const frameWrap = document.createElement("div");
-  Object.assign(frameWrap.style, {
+  const textarea = document.createElement("textarea");
+  textarea.name = entryName;
+  textarea.rows = 4;
+  textarea.required = true;
+  textarea.placeholder = "Share thoughts, feature requests, or bug reports...";
+  Object.assign(textarea.style, {
     width: "100%",
-    borderRadius: "10px",
-    overflow: "hidden",
+    padding: "0.75rem 0.85rem",
     border: "1px solid var(--border)",
-    background: "#ffffff",
+    borderRadius: "8px",
+    background: "var(--surface)",
+    color: "var(--text)",
+    fontFamily: "inherit",
+    fontSize: "0.95rem",
+    lineHeight: "1.5",
+    resize: "vertical",
+    outline: "none",
+    boxSizing: "border-box",
   });
 
-  const iframe = document.createElement("iframe");
-  iframe.src = embedUrl;
-  iframe.title = "StudioKit Feedback";
-  iframe.loading = "lazy";
-  Object.assign(iframe.style, {
-    display: "block",
-    width: "100%",
-    height: "520px",
-    border: "0",
+  const actions = document.createElement("div");
+  Object.assign(actions.style, {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.85rem",
+    flexWrap: "wrap",
   });
 
-  frameWrap.appendChild(iframe);
-  box.appendChild(frameWrap);
+  const submitBtn = document.createElement("button");
+  submitBtn.type = "submit";
+  submitBtn.className = "primary-btn";
+  submitBtn.textContent = "Send Feedback";
+
+  const status = el("p", "sub-label", "");
+  status.setAttribute("role", "status");
+  status.style.margin = "0";
+  status.style.color = "var(--teal-dark)";
+  status.style.fontWeight = "500";
+
+  actions.append(submitBtn, status);
+  form.append(textarea, actions);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const message = textarea.value.trim();
+    if (!message) {
+      textarea.focus();
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Sending...";
+    status.textContent = "";
+
+    try {
+      await fetch(formUrl, {
+        method: "POST",
+        mode: "no-cors",
+        body: new FormData(form),
+      });
+      form.reset();
+      status.style.color = "var(--teal-dark)";
+      status.textContent = "Thanks — feedback sent!";
+    } catch (_err) {
+      status.style.color = "#b42318";
+      status.textContent = "Could not send feedback right now. Please try again.";
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Send Feedback";
+    }
+  });
+
+  box.appendChild(form);
   return box;
 }
 
@@ -440,7 +492,7 @@ function buildApp() {
     features.appendChild(card);
   });
 
-  homeView.append(hero, features, createRatingBox(), createFeedbackBox());
+  homeView.append(hero, features, createFeedbackBox());
   main.appendChild(homeView);
 
   const calcView = el("section", "view");

@@ -263,7 +263,7 @@ label {
   gap: 0.5rem;
 }
 
-input, select {
+input, select, textarea {
   padding: 0.6rem 0.85rem;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -273,7 +273,7 @@ input, select {
   outline: none;
 }
 
-input:focus, select:focus {
+input:focus, select:focus, textarea:focus {
   border-color: var(--teal-dark);
 }
 
